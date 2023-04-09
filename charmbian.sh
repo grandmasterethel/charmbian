@@ -5,7 +5,8 @@
 #
 #
 
-# follow instructions at https://archlinuxarm.org/platforms/armv7/samsung/samsung-chromebook-2 or appropriate to make a usb stick that will boot arch, then copy this script to partition 2 and run it from the live usb stick on the target machine
+# NO LONGER WORKING -> follow instructions at https://archlinuxarm.org/platforms/armv7/samsung/samsung-chromebook-2 or appropriate to make a usb stick that will boot arch, then copy this script to partition 2 and run it from the live usb stick on the target machine
+# Instead, download an image from here and flash it on your USB or SD Card https://github.com/quarkscript/linux-armv7-xe303c12-only
 # 2020 - This is hackerware. Do what you like with it as long as you learn something.
 
 #wifi seems broken in a debian buster target right now. On the bright side, suspend/resume work!
@@ -84,8 +85,8 @@ echo "Copying kernel..."
 dd if=/dev/sda1 of=$kernelpart
 
 echo "Downloading debootstrap..."
-wget http://launchpadlibrarian.net/476282185/debootstrap_1.0.118ubuntu1.1_all.deb
-ar x debootstrap_1.0.118ubuntu1.1_all.deb
+wget https://launchpad.net/ubuntu/+archive/primary/+files/debootstrap_1.0.127ubuntu1.1_all.deb
+ar x debootstrap_1.0.127ubuntu1.1_all.deb
 tar -xf data.tar.gz
 echo "Starting debootstrap on $rootpart..."
 mkfs.ext4 -F "$rootpart"
