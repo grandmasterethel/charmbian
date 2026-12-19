@@ -1,0 +1,10 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = boot/vmlinux.kpart
+
+[Action]
+Description = Writing the new kernel to the kernel partition...
+When = PostTransaction
+Exec = /usr/local/bin/charmbian-flash-kernel

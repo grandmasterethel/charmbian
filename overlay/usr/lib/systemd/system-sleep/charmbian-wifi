@@ -1,0 +1,12 @@
+#!/bin/bash
+# The Marvell Wi-Fi and Bluetooth chip often doesn't come back from suspend;
+# unloading it before and loading it after fixes that.
+case "$1" in
+    pre)
+        modprobe -r btmrvl_sdio btmrvl 2>/dev/null
+        modprobe -r mwifiex_sdio 2>/dev/null ;;
+    post)
+        modprobe mwifiex_sdio
+        modprobe btmrvl_sdio 2>/dev/null ;;
+esac
+exit 0

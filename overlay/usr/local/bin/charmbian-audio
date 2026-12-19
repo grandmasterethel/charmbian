@@ -1,0 +1,21 @@
+#!/bin/bash
+# The snow's sound chips (MAX98095 on rev4, MAX98090 on rev5) start with the
+# speaker and headphone paths switched off. Switch them on once, then let
+# alsa-restore keep whatever the user sets afterwards.
+for _ in $(seq 20); do [ -e /proc/asound/card0 ] && break; sleep 1; done
+[ -e /proc/asound/card0 ] || exit 0
+
+amixer -c 0 controls | sed -n "s/.*name='\(.*\)'$/\1/p" | while read -r ctl; do
+    case "$ctl" in
+        "Left Speaker Mixer Left DAC"*|"Right Speaker Mixer Right DAC"*|\
+        "Left Headphone Mixer Left DAC"*|"Right Headphone Mixer Right DAC"*|\
+        "Headphone Left Switch"|"Headphone Right Switch"|\
+        "Speaker Left Switch"|"Speaker Right Switch"|\
+        "Speaker Switch"|"Headphone Switch"|"Speaker Playback Switch"|"Headphone Playback Switch")
+            amixer -q -c 0 cset "name=$ctl" on ;;
+        "Digital EQ "*" Switch"|"Biquad Switch")
+            amixer -q -c 0 cset "name=$ctl" off ;;
+    esac
+done
+for s in Speaker Headphone; do amixer -q -c 0 sset "$s" 80% 2>/dev/null; done
+alsactl store 0 && mkdir -p /var/lib/charmbian && touch /var/lib/charmbian/audio

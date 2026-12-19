@@ -1,0 +1,20 @@
+[Unit]
+Description=charmbian first-boot questions
+ConditionPathExists=!/var/lib/charmbian/configured
+After=systemd-user-sessions.service charmbian-grow-root.service
+Before=display-manager.service lightdm.service getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/chvt 1
+ExecStart=/usr/local/bin/charmbian-firstboot
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

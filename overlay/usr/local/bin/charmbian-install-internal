@@ -1,0 +1,71 @@
+#!/bin/bash
+#
+# Copy this running charmbian (from a USB stick or SD card) onto the
+# Chromebook's internal storage, replacing whatever is there (ChromeOS, or an
+# older Linux). Afterwards it boots with Ctrl+D, no stick needed.
+#
+# ChromeOS can be brought back later with a Chromebook recovery stick.
+
+set -euo pipefail
+KERNEL_TYPE=FE3A2A5D-4F32-41A7-B725-ACCC3285A309
+
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+
+root=$(findmnt -no SOURCE /)
+boot_disk=/dev/$(lsblk -no PKNAME "$root")
+
+# The internal storage is the eMMC: an MMC device of type "MMC" (SD cards say "SD").
+target=""
+for d in /sys/block/mmcblk[0-9]; do
+    [ -e "$d/device/type" ] || continue
+    [ "$(cat "$d/device/type")" = MMC ] || continue
+    [ "/dev/$(basename "$d")" = "$boot_disk" ] && continue
+    target=/dev/$(basename "$d")
+done
+if [ -z "$target" ]; then
+    echo "I can't find the internal storage (or you're already running from it)." >&2
+    exit 1
+fi
+
+echo
+echo "This copies charmbian from $boot_disk onto the internal storage, $target:"
+echo
+lsblk -o NAME,SIZE,LABEL,PARTLABEL,FSTYPE "$target"
+echo
+echo "EVERYTHING on $target will be erased: ChromeOS, an older Linux, your files."
+read -rp "Type ERASE to go ahead: " answer
+[ "$answer" = ERASE ] || { echo "Nothing changed."; exit 1; }
+
+for p in $(lsblk -lnpo NAME "$target" | tail -n +2); do umount "$p" 2>/dev/null || true; done
+
+echo "Partitioning $target..."
+# Partition 1: the ChromeOS kernel, marked bootable: successful (bit 56),
+# 5 tries (bits 52-55 = 0101), priority 10 (bits 48-51 = 1010).
+sgdisk -Z "$target" >/dev/null 2>&1 || true
+sgdisk -o \
+    -n 1:8192:+16M -t "1:$KERNEL_TYPE" -c 1:Kernel \
+    -A 1:set:56 -A 1:set:52 -A 1:set:54 -A 1:set:49 -A 1:set:51 \
+    -n 2:40960:0 -t 2:8300 -c 2:Root \
+    "$target" >/dev/null
+partx -u "$target" 2>/dev/null || partprobe "$target"
+sleep 2
+kpart=${target}p1
+rootpart=${target}p2
+
+echo "Writing the kernel..."
+dd if=/boot/vmlinux.kpart of="$kpart" conv=fsync status=none
+
+echo "Formatting..."
+mkfs.ext4 -q -F -L charmbian "$rootpart"
+mnt=$(mktemp -d /run/charmbian-target.XXXX)
+mount "$rootpart" "$mnt"
+trap 'umount "$mnt" 2>/dev/null; rmdir "$mnt" 2>/dev/null' EXIT
+
+echo "Copying the system (several minutes)..."
+rsync -aAXHx --info=progress2 --exclude=/var/cache/pacman/pkg/ / "$mnt/"
+mkdir -p "$mnt/var/cache/pacman/pkg"
+sync
+
+echo
+echo "Done. Shut down, take out the stick, and power on: at the white"
+echo "\"OS verification is OFF\" screen, press Ctrl+D to start from the internal storage."

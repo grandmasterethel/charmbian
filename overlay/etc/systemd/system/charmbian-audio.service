@@ -1,0 +1,11 @@
+[Unit]
+Description=Switch on the Chromebook speaker and headphones
+ConditionPathExists=!/var/lib/charmbian/audio
+After=sound.target alsa-restore.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/charmbian-audio
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+#!/bin/bash
+# Write /boot/vmlinux.kpart to the ChromeOS kernel partition just before the
+# root partition, which is the one this machine booted from.
+set -euo pipefail
+KERNEL_TYPE=fe3a2a5d-4f32-41a7-b725-accc3285a309
+root=$(findmnt -no SOURCE /)
+disk=/dev/$(lsblk -no PKNAME "$root")
+n=$(cat "/sys/class/block/$(basename "$root")/partition")
+case "$disk" in *[0-9]) kdev="${disk}p$((n - 1))" ;; *) kdev="${disk}$((n - 1))" ;; esac
+if [ "$(lsblk -no PARTTYPE "$kdev" 2>/dev/null)" != "$KERNEL_TYPE" ]; then
+    echo "charmbian: $kdev isn't a ChromeOS kernel partition; not touching it." >&2
+    echo "charmbian: write the kernel yourself with: dd if=/boot/vmlinux.kpart of=<kernel partition>" >&2
+    exit 0
+fi
+dd if=/boot/vmlinux.kpart of="$kdev" conv=fsync status=none
+echo "charmbian: new kernel written to $kdev"

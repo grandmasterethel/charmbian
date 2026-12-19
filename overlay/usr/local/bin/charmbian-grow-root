@@ -1,0 +1,29 @@
+#!/bin/bash
+# First boot: grow the root partition and its filesystem to fill the USB stick or SD card,
+# and make the pacman keyring.
+set -euo pipefail
+mkdir -p /var/lib/charmbian
+root=$(findmnt -no SOURCE /)
+disk=/dev/$(lsblk -no PKNAME "$root")
+part=$(cat "/sys/class/block/$(basename "$root")/partition")
+
+sgdisk -e "$disk" >/dev/null                    # move the backup partition table to the real end
+info=$(sgdisk -i "$part" "$disk")
+start=$(awk '/^First sector/ {print $3}' <<<"$info")
+end=$(awk '/^Last sector/ {print $3}' <<<"$info")
+guid=$(awk '/^Partition unique GUID/ {print $4}' <<<"$info")
+type=$(awk '/^Partition GUID code/ {print $4}' <<<"$info")
+last=$(sgdisk -E "$disk" | tail -1)
+
+if [ "$last" -gt $(( end + 2048 )) ]; then
+    echo "Growing $root to fill $disk"
+    sgdisk -d "$part" -n "$part:$start:0" -t "$part:$type" -u "$part:$guid" -c "$part:Root" "$disk" >/dev/null
+    partx -u -n "$part" "$disk"
+    resize2fs "$root"
+fi
+
+# This machine's own pacman keyring (the image ships without one).
+if [ ! -d /etc/pacman.d/gnupg ]; then
+    pacman-key --init && pacman-key --populate archlinuxarm
+fi
+touch /var/lib/charmbian/grown

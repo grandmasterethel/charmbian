@@ -1,0 +1,12 @@
+[Unit]
+Description=Grow charmbian to fill its drive
+ConditionPathExists=!/var/lib/charmbian/grown
+After=local-fs.target
+Before=charmbian-firstboot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/charmbian-grow-root
+
+[Install]
+WantedBy=multi-user.target
